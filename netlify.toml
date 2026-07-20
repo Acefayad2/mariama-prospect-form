@@ -1,0 +1,3 @@
+# Publishes only the public/ folder.
+[build]
+  publish = "public"
