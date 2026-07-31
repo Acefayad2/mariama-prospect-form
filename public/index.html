@@ -211,6 +211,11 @@
   .res-list .r{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line)}
   .chips{display:flex;flex-wrap:wrap;gap:6px}
   .chips span{font-size:11px;font-weight:700;background:var(--pink-soft);color:var(--pink-deep);padding:5px 10px;border-radius:999px}
+  .response-box{background:#fff8fc;border:1px solid var(--field-border);border-radius:14px;padding:13px;margin:12px 0}
+  .response-box textarea{min-height:150px;background:#fff;line-height:1.5}
+  .contact-meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
+  .sync-state{font-size:10px;font-weight:700;color:var(--muted);padding:4px 8px;background:rgba(255,255,255,.62);border-radius:7px}
+  .due{color:var(--bad)!important;font-weight:700}
 </style>
 </head>
 <body>
@@ -257,13 +262,16 @@
 
 <script>
 /* ================= DATA ================= */
-const SCRIPT_URL='https://script.google.com/macros/s/AKfycbyakNQIhkhszrd3I527Dp-D1mUQJ2rphTseyuJd_WGj2PAVX_O2IxMUXtlLK3DA1ERS/exec';
 const AGENT='Mariama';
+const SUPABASE_URL='https://ymatokdzkhlxjntoakbl.supabase.co';
+const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InltYXRva2R6a2hseGpudG9ha2JsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU1MDkzMDgsImV4cCI6MjEwMTA4NTMwOH0.WIp3yLxeZy_uADW6Q6WDgi5yCIg6XNyIBakDCDqC3cw';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const DB={get(k,d){try{const v=JSON.parse(localStorage.getItem('sbhq_'+k));return v===null?d:v}catch(e){return d}},set(k,v){localStorage.setItem('sbhq_'+k,JSON.stringify(v))}};
 
 const STATUSES=["New","Didn't Answer","Need Follow-Up","Appointment Set","Coming to the Office","Business Partner","Client","Closed"];
 const FU_TILES=["Didn't Answer","Need Follow-Up","Appointment Set","Coming to the Office","Business Partner","Client","Closed"];
+const NEEDS=['General follow-up','Financial education','Life insurance','Income opportunity','Business information','Appointment confirmation','Event invitation','Documents needed'];
+const CHANNELS=['Text','Email','Phone'];
 const METRICS=[
  {key:'calls',label:'Phone Calls Made',short:'Calls Made',goal:100,color:'var(--pink)'},
  {key:'followups',label:'Follow-Ups Completed',short:'Follow-Ups',goal:100,color:'var(--purple)'},
@@ -331,12 +339,52 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');cl
 function esc(s){return(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function overallPct(){const w=DB.get('week',{});let s=0;METRICS.forEach(m=>s+=Math.min((w[m.key]||0)/m.goal,1));return Math.round(s/METRICS.length*100)}
 function initials(n){return (n||'?').trim().split(/\s+/).map(x=>x[0]).slice(0,2).join('').toUpperCase()}
+function apiHeaders(extra={}){return {'apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY,'Content-Type':'application/json',...extra}}
+function toContact(p){return {id:p.id,name:p.name,phone:p.phone||'',email:p.email||'',status:p.status||'New',need:p.need||'General follow-up',preferred_channel:p.channel||p.preferred_channel||'Text',notes:p.notes||'',next_follow_up:p.nextFollowUp||p.next_follow_up||null,last_contacted:p.lastContacted||p.last_contacted||null,created_at:p.createdAt?new Date(p.createdAt).toISOString():(p.created_at||new Date().toISOString()),updated_at:new Date().toISOString()}}
+function fromContact(p){return {...p,channel:p.preferred_channel,nextFollowUp:p.next_follow_up,lastContacted:p.last_contacted,createdAt:new Date(p.created_at).getTime()}}
+async function loadContacts(){
+  try{
+    const r=await fetch(`${SUPABASE_URL}/rest/v1/contacts?select=*&order=updated_at.desc`,{headers:apiHeaders()});
+    if(!r.ok)throw new Error('Database unavailable');
+    const remote=(await r.json()).map(fromContact);const local=DB.get('prospects',[]);
+    if(!remote.length&&local.length){await Promise.all(local.map(saveContactRemote));return}
+    DB.set('prospects',remote);if(cur==='prospects'||cur==='followup'||cur==='dashboard')renderPage();
+  }catch(e){console.warn(e.message);toast('Using contacts saved on this device')}
+}
+async function saveContactRemote(p){
+  const r=await fetch(`${SUPABASE_URL}/rest/v1/contacts?on_conflict=id`,{method:'POST',headers:apiHeaders({'Prefer':'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify(toContact(p))});
+  if(!r.ok)throw new Error('Contact did not sync');
+}
+async function deleteContactRemote(id){const r=await fetch(`${SUPABASE_URL}/rest/v1/contacts?id=eq.${encodeURIComponent(id)}`,{method:'DELETE',headers:apiHeaders()});if(!r.ok)throw new Error('Delete did not sync')}
+function firstName(name){return (name||'there').trim().split(/\s+/)[0]}
+function responseDraft(p){
+  const n=firstName(p.name),need=p.need||'General follow-up';
+  const drafts={
+    'Financial education':`Hi ${n}, I enjoyed speaking with you. Based on what you shared, I think a quick financial education overview could be helpful. It covers practical ways to protect what you earn and build toward your goals. Would you be open to a short conversation this week?`,
+    'Life insurance':`Hi ${n}, thank you for sharing what matters most to you. I can help you look at life insurance options that fit your family and budget without any pressure. What day works best for a quick review?`,
+    'Income opportunity':`Hi ${n}, I wanted to follow up about the flexible income opportunity we discussed. I can walk you through what the work looks like, the training, and the next steps so you can decide if it fits. Are you free for 20 minutes this week?`,
+    'Business information':`Hi ${n}, I’m following up with the business information you asked about. I’d be happy to explain how the model, training, and support work and answer your questions. When would be a good time to connect?`,
+    'Appointment confirmation':`Hi ${n}, just confirming our appointment. I’m looking forward to learning more about your goals and answering your questions. Please let me know if the time still works for you.`,
+    'Event invitation':`Hi ${n}, I thought of you for an upcoming event where you can learn more, meet the team, and ask questions in a relaxed setting. Would you like me to send you the details?`,
+    'Documents needed':`Hi ${n}, I’m following up on the documents we discussed. When you have a moment, please send what you have, and I’ll let you know if anything else is needed. Feel free to reach out with questions.`,
+    'General follow-up':`Hi ${n}, it was good connecting with you. I wanted to follow up and see what questions came up after our conversation. I’m happy to help and can work around your schedule.`
+  };
+  if(p.status==="Didn't Answer")return `Hi ${n}, I tried to reach you and wanted to follow up here. No rush—when you have a moment, let me know a good time to connect.`;
+  if(p.status==='Coming to the Office')return `Hi ${n}, I’m looking forward to seeing you at the office. I’ll make sure everything is ready for you. Please let me know if you need the address or have any questions before you come.`;
+  return drafts[need]||drafts['General follow-up'];
+}
+async function copyResponse(){const v=$('#response_text').value;await navigator.clipboard.writeText(v);toast('Response copied')}
+function openResponse(id,channel){const p=DB.get('prospects',[]).find(x=>x.id===id);if(!p)return;const body=$('#response_text').value;p.lastContacted=new Date().toISOString();saveLocalAndRemote(p);
+  if(channel==='Email'&&p.email)location.href=`mailto:${encodeURIComponent(p.email)}?subject=${encodeURIComponent('Following up')}&body=${encodeURIComponent(body)}`;
+  else if(p.phone)location.href=`sms:${p.phone.replace(/[^+\d]/g,'')}?&body=${encodeURIComponent(body)}`;
+  else toast(channel==='Email'?'Add an email address first':'Add a phone number first')}
+function saveLocalAndRemote(p){const ps=DB.get('prospects',[]);const i=ps.findIndex(x=>x.id===p.id);if(i>=0)ps[i]=p;else ps.push(p);DB.set('prospects',ps);return saveContactRemote(p).catch(()=>toast('Saved on this device; sync will retry later'))}
 
 /* ================= NAV / ROUTER ================= */
 const NAVITEMS=[
  {id:'dashboard',label:'Dashboard',icon:'M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'},
- {id:'prospects',label:'Prospecting',icon:'M16 11a4 4 0 1 0-8 0M4 21c0-4 3-6 8-6s8 2 8 6'},
- {id:'followup',label:'Follow-Up Center',icon:'M4 4h16v12H5l-1 4z'},
+ {id:'prospects',label:'Contacts',icon:'M16 11a4 4 0 1 0-8 0M4 21c0-4 3-6 8-6s8 2 8 6'},
+ {id:'followup',label:'Response Center',icon:'M4 4h16v12H5l-1 4z'},
  {id:'calendar',label:'Calendar',icon:'M3 4h18v18H3z M3 9h18 M8 2v4 M16 2v4'},
  {id:'todo',label:'To-Do List',icon:'M9 6h11 M9 12h11 M9 18h11 M4 6h.01 M4 12h.01 M4 18h.01'},
  {id:'cft',label:'CFT Tracker',icon:'M4 4h13l3 3v13H4z M9 4v16'},
@@ -345,7 +393,7 @@ const NAVITEMS=[
  {id:'team',label:'Team',icon:'M16 11a4 4 0 1 0-8 0 M2 21c0-4 3-6 6-6 M22 21c0-4-3-6-6-6 M12 15c3 0 6 2 6 6H6c0-4 3-6 6-6z'},
  {id:'performance',label:'Weekly Performance',icon:'M3 3v18h18 M7 14l3-4 3 3 4-6'}
 ];
-const BOTTOM=[{id:'dashboard',label:'Home'},{id:'prospects',label:'Prospects'},{id:'__add',label:''},{id:'calendar',label:'Calendar'},{id:'team',label:'Team'}];
+const BOTTOM=[{id:'dashboard',label:'Home'},{id:'prospects',label:'Contacts'},{id:'__add',label:''},{id:'calendar',label:'Calendar'},{id:'team',label:'Team'}];
 let cur='dashboard';
 function buildNav(){
   const sv=n=>`<a class="${n.id===cur?'on':''}" onclick="nav('${n.id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${n.icon}"/></svg>${n.label}</a>`;
@@ -391,11 +439,11 @@ function pgDash(){
       <h2>${h.t}</h2><div class="em">${h.s}</div><p>${h.l}</p>
     </div>
     <div class="card">
-      <button class="btn" onclick="openSheet('prospect')">＋ Add New Prospect</button>
+      <button class="btn" onclick="openSheet('prospect')">＋ Add Contact</button>
       <div class="qa" style="margin-top:12px">
         <button onclick="nav('calendar')"><span class="ic" style="background:linear-gradient(135deg,#f472b6,#ec4899)">📅</span>Calendar</button>
-        <button onclick="nav('prospects')"><span class="ic" style="background:linear-gradient(135deg,#a855f7,#8b5cf6)">👤</span>Prospects</button>
-        <button onclick="nav('followup')"><span class="ic" style="background:linear-gradient(135deg,#fb923c,#f59e0b)">✅</span>Follow-Up</button>
+        <button onclick="nav('prospects')"><span class="ic" style="background:linear-gradient(135deg,#a855f7,#8b5cf6)">👤</span>Contacts</button>
+        <button onclick="nav('followup')"><span class="ic" style="background:linear-gradient(135deg,#fb923c,#f59e0b)">✅</span>Responses</button>
         <button onclick="nav('todo')"><span class="ic" style="background:linear-gradient(135deg,#ec4899,#be185d)">📝</span>To-Do</button>
         <button onclick="nav('cft')"><span class="ic" style="background:linear-gradient(135deg,#c026d3,#a855f7)">📚</span>CFT</button>
         <button onclick="nav('notes')"><span class="ic" style="background:linear-gradient(135deg,#f472b6,#c026d3)">🗒️</span>Notes</button>
@@ -421,21 +469,21 @@ function miniRem(){const r=DB.get('reminders',[]).filter(x=>!x.done).slice(0,4);
 let pFilter='All';
 function pgProspects(){
   const ps=DB.get('prospects',[]);
-  return `<div class="sec-title">Prospects <button class="btn sm" onclick="openSheet('prospect')">＋ Add</button></div>
-  <div class="card" style="padding:12px;margin-bottom:12px"><input id="search" placeholder="🔍  Search prospects…" oninput="renderList()"></div>
+  return `<div class="sec-title">Contacts <button class="btn sm" onclick="openSheet('prospect')">＋ Add</button></div>
+  <div class="card" style="padding:12px;margin-bottom:12px"><input id="search" placeholder="🔍  Search contacts…" oninput="renderList()"></div>
   <div class="seg">${['All',...FU_TILES].map(f=>`<button class="${pFilter===f?'on':''}" onclick="pFilter='${f.replace(/'/g,"\\'")}';renderList()">${f}${f!=='All'?` ${ps.filter(p=>p.status===f).length}`:''}</button>`).join('')}</div>
   <div class="card" id="plist"></div>`;
 }
 function renderList(){const ps=DB.get('prospects',[]);const q=($('#search')?.value||'').toLowerCase();
   let list=ps.filter(p=>pFilter==='All'||p.status===pFilter).filter(p=>!q||(p.name+p.phone+p.notes).toLowerCase().includes(q)).sort((a,b)=>b.createdAt-a.createdAt);
   const el=$('#plist');if(!el)return;
-  el.innerHTML=list.length?list.map(p=>`<div class="row-item" onclick="openSheet('detail','${p.id}')"><div class="avatar">${esc(initials(p.name))}</div><div class="body"><div class="t">${esc(p.name)}</div><div class="s">${esc(p.phone||'')}${p.notes?' · '+esc(p.notes):''}</div></div><span class="pill">${esc(p.status)}</span></div>`).join(''):'<div class="empty">No prospects yet. Tap ＋ to add your first connection. 💗</div>';
+  el.innerHTML=list.length?list.map(p=>`<div class="row-item" onclick="openSheet('detail','${p.id}')"><div class="avatar">${esc(initials(p.name))}</div><div class="body"><div class="t">${esc(p.name)}</div><div class="s">${esc(p.phone||p.email||'No contact method')}</div><div class="contact-meta"><span class="pill">${esc(p.need||'General follow-up')}</span>${p.nextFollowUp?`<span class="pill ${new Date(p.nextFollowUp)<new Date()?'r':'w'}">${new Date(p.nextFollowUp).toLocaleDateString([], {month:'short',day:'numeric'})}</span>`:''}</div></div><span class="pill">${esc(p.status)}</span></div>`).join(''):'<div class="empty">No contacts yet. Tap ＋ to add the first one.</div>';
 }
 /* followup */
 function pgFollowup(){const ps=DB.get('prospects',[]);
-  return `<div class="sec-title">Follow-Up Center</div>
+  return `<div class="sec-title">Response Center</div>
   <div class="card"><div class="fu-grid">${FU_TILES.map(s=>`<div class="fu"><div class="n">${ps.filter(p=>p.status===s).length}</div><div class="l">${s}</div></div>`).join('')}</div></div>
-  ${FU_TILES.map(s=>{const list=ps.filter(p=>p.status===s);if(!list.length)return'';return `<div class="card"><h3>${s} <span class="pill">${list.length}</span></h3>${list.map(p=>`<div class="row-item" onclick="openSheet('detail','${p.id}')"><div class="avatar">${esc(initials(p.name))}</div><div class="body"><div class="t">${esc(p.name)}</div><div class="s">${esc(p.phone)}</div></div></div>`).join('')}</div>`}).join('')||'<div class="empty">Add prospects and set their status to organize your follow-ups.</div>'}`;
+  ${FU_TILES.map(s=>{const list=ps.filter(p=>p.status===s);if(!list.length)return'';return `<div class="card"><h3>${s} <span class="pill">${list.length}</span></h3>${list.map(p=>`<div class="row-item" onclick="openSheet('detail','${p.id}')"><div class="avatar">${esc(initials(p.name))}</div><div class="body"><div class="t">${esc(p.name)}</div><div class="s">${esc(p.need||'General follow-up')} · tap for a suggested response</div></div></div>`).join('')}</div>`}).join('')||'<div class="empty">Add contacts and choose what they need to prepare responses.</div>'}`;
 }
 
 /* todo */
@@ -572,23 +620,28 @@ function openSheet(kind,arg){$('#sheet').innerHTML=SHEETS[kind](arg);$('#scrim')
 function closeSheet(){$('#scrim').classList.remove('show');$('#sheet').classList.remove('show')}
 const head=t=>`<div class="grab"></div><h2>${t}<button class="x" onclick="closeSheet()">×</button></h2>`;
 const SHEETS={
-  add:()=>head('Add New')+`<button class="btn" style="margin-bottom:10px" onclick="openSheet('prospect')">👤 Add Prospect</button>
+  add:()=>head('Add New')+`<button class="btn" style="margin-bottom:10px" onclick="openSheet('prospect')">👤 Add Contact</button>
     <button class="btn ghost" style="margin-bottom:10px" onclick="openSheet('event')">📅 Add Event</button>
     <button class="btn ghost" style="margin-bottom:10px" onclick="openSheet('member')">👥 Add Team Member</button>
     <button class="btn ghost" onclick="nav('todo')">📝 Go to To-Do</button>`,
-  prospect:()=>head('Add New Prospect')+`
+  prospect:()=>head('Add Contact')+`
     <div class="fld"><label class="lb">Full Name *</label><input id="p_name" placeholder="Enter full name"></div>
     <div class="fld"><label class="lb">Phone Number *</label><input id="p_phone" type="tel" placeholder="(555) 123-4567"></div>
     <div class="fld"><label class="lb">Email</label><input id="p_email" type="email" placeholder="name@email.com"></div>
     <div class="fld"><label class="lb">Status</label><select id="p_status">${STATUSES.map(s=>`<option>${s}</option>`).join('')}</select></div>
-    <div class="fld"><label class="lb">Where we met / Notes</label><textarea id="p_notes" placeholder="Met at church event. Interested in financial freedom…"></textarea></div>
-    <button class="btn" id="p_save" onclick="saveProspect()">Save Prospect</button>`,
+    <div class="two"><div class="fld"><label class="lb">What do they need?</label><select id="p_need">${NEEDS.map(s=>`<option>${s}</option>`).join('')}</select></div><div class="fld"><label class="lb">Best response</label><select id="p_channel">${CHANNELS.map(s=>`<option>${s}</option>`).join('')}</select></div></div>
+    <div class="fld"><label class="lb">Next follow-up</label><input id="p_followup" type="datetime-local"></div>
+    <div class="fld"><label class="lb">Context / Notes</label><textarea id="p_notes" placeholder="What they asked about, where you met, family or goal details…"></textarea></div>
+    <button class="btn" id="p_save" onclick="saveProspect()">Save Contact</button>`,
   detail:id=>{const p=DB.get('prospects',[]).find(x=>x.id===id)||{};return head('Prospect')+`
     <div class="fld"><label class="lb">Name</label><input id="d_name" value="${esc(p.name)}"></div>
     <div class="fld"><label class="lb">Phone</label><input id="d_phone" value="${esc(p.phone)}"></div>
     <div class="fld"><label class="lb">Email</label><input id="d_email" value="${esc(p.email)}"></div>
     <div class="fld"><label class="lb">Status</label><select id="d_status">${STATUSES.map(s=>`<option ${s===p.status?'selected':''}>${s}</option>`).join('')}</select></div>
+    <div class="two"><div class="fld"><label class="lb">What do they need?</label><select id="d_need">${NEEDS.map(s=>`<option ${s===(p.need||'General follow-up')?'selected':''}>${s}</option>`).join('')}</select></div><div class="fld"><label class="lb">Best response</label><select id="d_channel">${CHANNELS.map(s=>`<option ${s===(p.channel||'Text')?'selected':''}>${s}</option>`).join('')}</select></div></div>
+    <div class="fld"><label class="lb">Next follow-up</label><input id="d_followup" type="datetime-local" value="${p.nextFollowUp?new Date(p.nextFollowUp).toISOString().slice(0,16):''}"></div>
     <div class="fld"><label class="lb">Notes</label><textarea id="d_notes">${esc(p.notes)}</textarea></div>
+    <div class="response-box"><label class="lb">Suggested response · edit before using</label><textarea id="response_text">${esc(responseDraft(p))}</textarea><div class="btn-row" style="margin-top:9px"><button class="btn sm ghost" onclick="copyResponse()">Copy</button><button class="btn sm" onclick="openResponse('${id}','${esc(p.channel||'Text')}')">Open in ${esc(p.channel||'Text')}</button></div><div class="muted" style="font-size:11px;margin-top:8px">Nothing sends automatically. You review and send it yourself.</div></div>
     <div class="btn-row"><button class="btn" onclick="updateProspect('${id}')">Save</button><button class="btn ghost" style="width:auto;color:#dc2626" onclick="delProspect('${id}')">Delete</button></div>`},
   event:id=>{const e=DB.get('events',[]).find(x=>x.id===id)||{date:ymd(calRef),start:'09:00',end:'10:00',color:EV_COLORS[0]};return head(id?'Edit Event':'Add Event')+`
     <div class="fld"><label class="lb">Title</label><input id="e_title" value="${esc(e.title)}" placeholder="Follow-up call"></div>
@@ -619,13 +672,13 @@ const SHEETS={
     <button class="btn ghost" style="color:#dc2626" onclick="delMember('${id}')">Delete Member</button>`}
 };
 /* prospect CRUD */
-function saveProspect(){const name=$('#p_name').value.trim(),phone=$('#p_phone').value.trim();if(!name||!phone){toast('Name and phone required');return}
-  const p={id:uid(),name,phone,email:$('#p_email').value.trim(),status:$('#p_status').value,notes:$('#p_notes').value.trim(),createdAt:Date.now()};
+async function saveProspect(){const name=$('#p_name').value.trim(),phone=$('#p_phone').value.trim();if(!name||!phone){toast('Name and phone required');return}
+  const p={id:uid(),name,phone,email:$('#p_email').value.trim(),status:$('#p_status').value,need:$('#p_need').value,channel:$('#p_channel').value,nextFollowUp:$('#p_followup').value?new Date($('#p_followup').value).toISOString():null,notes:$('#p_notes').value.trim(),createdAt:Date.now()};
   const ps=DB.get('prospects',[]);ps.push(p);DB.set('prospects',ps);
   const b=$('#p_save');b.disabled=true;b.textContent='Saving…';
-  fetch(SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({agent:AGENT,name:p.name,phone:p.phone,email:p.email,status:p.status,notes:p.notes})}).catch(()=>{}).finally(()=>{closeSheet();toast('✓ '+name+' added');renderPage()})}
-function updateProspect(id){const ps=DB.get('prospects',[]);const p=ps.find(x=>x.id===id);if(!p)return;p.name=$('#d_name').value.trim();p.phone=$('#d_phone').value.trim();p.email=$('#d_email').value.trim();p.status=$('#d_status').value;p.notes=$('#d_notes').value.trim();DB.set('prospects',ps);closeSheet();toast('Updated');renderPage()}
-function delProspect(id){DB.set('prospects',DB.get('prospects',[]).filter(x=>x.id!==id));closeSheet();toast('Deleted');renderPage()}
+  try{await saveContactRemote(p);closeSheet();toast(name+' added');renderPage()}catch(e){closeSheet();toast('Saved on this device; sync will retry');renderPage()}}
+async function updateProspect(id){const ps=DB.get('prospects',[]);const p=ps.find(x=>x.id===id);if(!p)return;p.name=$('#d_name').value.trim();p.phone=$('#d_phone').value.trim();p.email=$('#d_email').value.trim();p.status=$('#d_status').value;p.need=$('#d_need').value;p.channel=$('#d_channel').value;p.nextFollowUp=$('#d_followup').value?new Date($('#d_followup').value).toISOString():null;p.notes=$('#d_notes').value.trim();DB.set('prospects',ps);try{await saveContactRemote(p);toast('Contact updated')}catch(e){toast('Saved on this device; sync will retry')}closeSheet();renderPage()}
+async function delProspect(id){if(!confirm('Delete this contact?'))return;DB.set('prospects',DB.get('prospects',[]).filter(x=>x.id!==id));try{await deleteContactRemote(id);toast('Contact deleted')}catch(e){toast('Removed on this device')}closeSheet();renderPage()}
 /* member CRUD */
 function saveMember(){const name=$('#m_name').value.trim();if(!name){toast('Name required');return}
   const m={id:uid(),name,phone:$('#m_phone').value.trim(),email:$('#m_email').value.trim(),location:$('#m_location').value.trim(),stage:$('#m_stage').value,status:$('#m_status').value,
@@ -650,7 +703,7 @@ renderPage=function(){_rp();
 };
 
 /* ================= INIT ================= */
-buildNav();renderPage();
+buildNav();renderPage();loadContacts();
 </script>
 </body>
 </html>

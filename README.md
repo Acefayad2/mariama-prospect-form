@@ -1,8 +1,13 @@
-# Mariama Savage — Prospect Intake
+# Savage Business HQ
 
-A pink, personal prospect-intake form for Mariama Savage. Submissions post to
-Mariama's tab in the shared CWG Prospect Tracker Google Sheet via a Google
-Apps Script web app (same backend as the CWG form).
+Mariama Savage's personal contact and follow-up workspace. It has no login and
+does not send authentication or marketing email. Contacts are stored in the
+dedicated **Mariama App** Supabase project, with a local browser fallback.
 
-- `public/index.html` — the form (locked to agent = Mariama)
-- Deployed on Netlify; only `public/` is published.
+For each contact, Mariama can record what the person needs, generate an editable
+response draft, copy it, or open it in her text/email app. Nothing is sent
+automatically.
+
+- `public/index.html` — the complete mobile/desktop app
+- `supabase/migrations/` — contacts table and no-login access policy
+- Netlify publishes only `public/`
