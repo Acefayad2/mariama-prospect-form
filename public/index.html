@@ -145,7 +145,8 @@
   .seg button.on{background:#fff;color:var(--pink-deep);box-shadow:var(--sh)}
   .empty{text-align:center;color:var(--muted);padding:22px 10px;font-size:13px}
 
-  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+  .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+  @media(min-width:560px){.stats{grid-template-columns:repeat(4,1fr)}}
   .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:var(--sh)}
   .stat .n{font-size:24px;font-weight:800;color:var(--pink-deep);line-height:1}
   .stat .l{font-size:11px;color:var(--muted);margin-top:3px;font-weight:600}
@@ -178,7 +179,7 @@
   /* calendar */
   .cal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
   .cal-nav{display:flex;align-items:center;gap:6px}
-  .cal-nav button{width:32px;height:32px;border-radius:9px;border:1px solid var(--line);background:var(--field);cursor:pointer;color:var(--pink-deep);font-size:16px}
+  .cal-nav button{min-width:34px;height:32px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:var(--field);cursor:pointer;color:var(--pink-deep);font-size:14px;font-weight:700;white-space:nowrap}
   .cal-title{font-family:'Playfair Display',serif;font-weight:700;font-size:18px}
   .mgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
   .mgrid .dow{font-size:10px;color:var(--muted);font-weight:700;text-align:center;padding:4px 0}
@@ -187,7 +188,9 @@
   .mcell .d{font-weight:800;color:var(--muted);font-size:11px}
   .mcell.today .d{color:#fff;background:var(--pink);width:20px;height:20px;border-radius:50%;display:grid;place-items:center}
   .mcell .ev{margin-top:3px;font-size:9.5px;color:#fff;border-radius:5px;padding:2px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wkscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px}
   .week{display:grid;grid-template-columns:44px repeat(7,1fr);gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:11px}
+  @media(max-width:820px){.week{min-width:660px}}
   .week .wh{padding:6px 4px;text-align:center;font-weight:800;border-bottom:1px solid var(--line);background:var(--field);font-size:10.5px}
   .week .wh small{display:block;color:var(--muted);font-weight:600}
   .week .wh.today{color:var(--pink)}
@@ -520,7 +523,8 @@ function renderWeek(){
     days.forEach(d=>{const de=evs.filter(e=>e.date===ymd(d)&&parseInt(e.start)===h);
       html+=`<div class="cell">${de.map(e=>`<div class="wev" style="background:${e.color}" onclick="openSheet('event','${e.id}')">${esc(e.title)}</div>`).join('')}</div>`});
   });
-  html+='</div>';$('#calBody').innerHTML=html;
+  html+='</div>';$('#calBody').innerHTML='<div class="wkscroll">'+html+'</div>'+
+    (innerWidth<820?'<div class="muted" style="font-size:11px;text-align:center;margin-top:8px">← swipe to see the full week →</div>':'');
 }
 function renderMonth(){
   const y=calRef.getFullYear(),m=calRef.getMonth();
