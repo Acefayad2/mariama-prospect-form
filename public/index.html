@@ -216,6 +216,12 @@
   .contact-meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
   .sync-state{font-size:10px;font-weight:700;color:var(--muted);padding:4px 8px;background:rgba(255,255,255,.62);border-radius:7px}
   .due{color:var(--bad)!important;font-weight:700}
+  .setup-step{display:grid;grid-template-columns:30px 1fr;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .setup-step:last-child{border-bottom:0}
+  .setup-step .step-n{width:28px;height:28px;border-radius:9px;background:var(--pink-soft);color:var(--pink-deep);font-weight:800;display:grid;place-items:center}
+  .setup-step b{display:block;font-size:13px;margin:1px 0 3px}
+  .setup-step p{font-size:12px;color:var(--muted);line-height:1.45;margin:0}
+  .sync-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin-bottom:12px;background:#fff8fc;border:1px solid var(--line);border-radius:14px}
 </style>
 </head>
 <body>
@@ -265,6 +271,7 @@
 const AGENT='Mariama';
 const SUPABASE_URL='https://ymatokdzkhlxjntoakbl.supabase.co';
 const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InltYXRva2R6a2hseGpudG9ha2JsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU1MDkzMDgsImV4cCI6MjEwMTA4NTMwOH0.WIp3yLxeZy_uADW6Q6WDgi5yCIg6XNyIBakDCDqC3cw';
+const CONTACT_SYNC_URL=SUPABASE_URL+'/functions/v1/sync-contacts';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const DB={get(k,d){try{const v=JSON.parse(localStorage.getItem('sbhq_'+k));return v===null?d:v}catch(e){return d}},set(k,v){localStorage.setItem('sbhq_'+k,JSON.stringify(v))}};
 
@@ -379,6 +386,22 @@ function openResponse(id,channel){const p=DB.get('prospects',[]).find(x=>x.id===
   else if(p.phone)location.href=`sms:${p.phone.replace(/[^+\d]/g,'')}?&body=${encodeURIComponent(body)}`;
   else toast(channel==='Email'?'Add an email address first':'Add a phone number first')}
 function saveLocalAndRemote(p){const ps=DB.get('prospects',[]);const i=ps.findIndex(x=>x.id===p.id);if(i>=0)ps[i]=p;else ps.push(p);DB.set('prospects',ps);return saveContactRemote(p).catch(()=>toast('Saved on this device; sync will retry later'))}
+function syncLabel(){const last=DB.get('contact_sync_at','');return last?'Last synced '+new Date(last).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Not connected yet'}
+async function syncSelectedContacts(){
+  if(!('contacts' in navigator)){openSheet('sync');return}
+  try{
+    const selected=await navigator.contacts.select(['name','tel','email'],{multiple:true});
+    if(!selected.length)return;
+    const r=await fetch(CONTACT_SYNC_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contacts:selected})});
+    const result=await r.json();if(!r.ok)throw new Error(result.error||'Sync failed');
+    DB.set('contact_sync_at',result.synced_at);await loadContacts();toast(`${result.added} added · ${result.updated} updated`)
+  }catch(e){if(e.name!=='AbortError')toast('Contacts could not be synced')}
+}
+async function importVcard(input){
+  const files=[...(input.files||[])];if(!files.length)return;
+  try{let added=0,updated=0;for(const file of files){const r=await fetch(CONTACT_SYNC_URL,{method:'POST',headers:{'Content-Type':'text/vcard'},body:await file.text()});const x=await r.json();if(!r.ok)throw new Error();added+=x.added;updated+=x.updated;DB.set('contact_sync_at',x.synced_at)}await loadContacts();closeSheet();toast(`${added} added · ${updated} updated`)}catch(e){toast('Contact file could not be imported')}
+}
+function copySyncUrl(){navigator.clipboard.writeText(CONTACT_SYNC_URL);toast('Sync address copied')}
 
 /* ================= NAV / ROUTER ================= */
 const NAVITEMS=[
@@ -470,6 +493,7 @@ let pFilter='All';
 function pgProspects(){
   const ps=DB.get('prospects',[]);
   return `<div class="sec-title">Contacts <button class="btn sm" onclick="openSheet('prospect')">＋ Add</button></div>
+  <div class="sync-banner"><div><b style="font-size:13px">Phone contacts</b><div class="muted" style="font-size:11px;margin-top:2px">${syncLabel()}</div></div><button class="btn sm" onclick="syncSelectedContacts()">Sync contacts</button></div>
   <div class="card" style="padding:12px;margin-bottom:12px"><input id="search" placeholder="🔍  Search contacts…" oninput="renderList()"></div>
   <div class="seg">${['All',...FU_TILES].map(f=>`<button class="${pFilter===f?'on':''}" onclick="pFilter='${f.replace(/'/g,"\\'")}';renderList()">${f}${f!=='All'?` ${ps.filter(p=>p.status===f).length}`:''}</button>`).join('')}</div>
   <div class="card" id="plist"></div>`;
@@ -620,6 +644,14 @@ function openSheet(kind,arg){$('#sheet').innerHTML=SHEETS[kind](arg);$('#scrim')
 function closeSheet(){$('#scrim').classList.remove('show');$('#sheet').classList.remove('show')}
 const head=t=>`<div class="grab"></div><h2>${t}<button class="x" onclick="closeSheet()">×</button></h2>`;
 const SHEETS={
+  sync:()=>head('Connect iPhone Contacts')+`
+    <div style="font-size:13px;line-height:1.5;margin-bottom:8px">Apple requires Mariama to approve contact access. The setup is one time; after that she can run <b>Sync Savage Contacts</b> whenever she adds someone.</div>
+    <div class="setup-step"><div class="step-n">1</div><div><b>Open Shortcuts and tap +</b><p>Name it <b>Sync Savage Contacts</b>.</p></div></div>
+    <div class="setup-step"><div class="step-n">2</div><div><b>Add “Select Contacts”</b><p>Turn on <b>Select Multiple</b> so she can choose every new contact at once.</p></div></div>
+    <div class="setup-step"><div class="step-n">3</div><div><b>Add “Get Contents of URL”</b><p>Tap the URL field, then paste the sync address below. Set Method to <b>POST</b>, Request Body to <b>File</b>, and choose the Contacts variable.</p></div></div>
+    <div class="setup-step"><div class="step-n">4</div><div><b>Add it to the Home Screen</b><p>Open the shortcut menu, choose <b>Add to Home Screen</b>, then approve Contacts the first time it runs.</p></div></div>
+    <div class="response-box"><label class="lb">Shortcut sync address</label><div style="font-size:11px;word-break:break-all;color:var(--muted)">${CONTACT_SYNC_URL}</div><button class="btn sm ghost" style="margin-top:8px" onclick="copySyncUrl()">Copy sync address</button></div>
+    <div class="fld"><label class="lb">Or import an iPhone contact file</label><input type="file" accept=".vcf,text/vcard" multiple onchange="importVcard(this)"><div class="muted" style="font-size:11px;margin-top:6px">Duplicates are updated, not added twice.</div></div>`,
   add:()=>head('Add New')+`<button class="btn" style="margin-bottom:10px" onclick="openSheet('prospect')">👤 Add Contact</button>
     <button class="btn ghost" style="margin-bottom:10px" onclick="openSheet('event')">📅 Add Event</button>
     <button class="btn ghost" style="margin-bottom:10px" onclick="openSheet('member')">👥 Add Team Member</button>
