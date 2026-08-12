@@ -1,0 +1,9 @@
+{
+  "appId": "com.savagebusiness.hq",
+  "appName": "Savage Business HQ",
+  "webDir": "public",
+  "ios": {
+    "contentInset": "automatic",
+    "preferredContentMode": "mobile"
+  }
+}
