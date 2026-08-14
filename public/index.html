@@ -23,7 +23,7 @@
   body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
 
   /* ============ SHELL ============ */
-  .shell{display:flex;min-height:100vh}
+  .shell{display:flex;min-height:100dvh}
   .sidebar{display:none}
   .content{flex:1;min-width:0;display:flex;flex-direction:column;
     background:
@@ -222,6 +222,83 @@
   .setup-step b{display:block;font-size:13px;margin:1px 0 3px}
   .setup-step p{font-size:12px;color:var(--muted);line-height:1.45;margin:0}
   .sync-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin-bottom:12px;background:#fff8fc;border:1px solid var(--line);border-radius:14px}
+
+  /* ============ RESPONSIVE POLISH ============ */
+  button,a,input,select,textarea{transition:border-color .18s ease,background-color .18s ease,color .18s ease,box-shadow .18s ease,transform .12s ease}
+  button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid rgba(190,24,93,.28);outline-offset:2px}
+  button:disabled{opacity:.55;cursor:not-allowed}
+  .sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+
+  @media(max-width:959px){
+    body{overflow-x:hidden;background:#fdf5f9}
+    .content{min-height:100dvh;background:radial-gradient(36rem 18rem at 92% -4%,rgba(249,168,212,.24),transparent 60%),#fdf5f9}
+    .topbar{min-height:64px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;gap:10px;background:rgba(253,245,249,.9);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+    .topbar .icon-btn{width:40px;height:40px;border-radius:12px}
+    .topbar .greet{font-size:14px;line-height:1.25}
+    .topbar .subline{font-size:11px;margin-top:2px}
+    main{padding:14px 14px calc(94px + env(safe-area-inset-bottom));max-width:680px}
+    .grid{gap:12px}
+    .card{border-radius:16px;padding:14px;border-color:rgba(190,24,93,.1);box-shadow:0 8px 24px -18px rgba(97,18,66,.42)}
+    .card h3{font-size:14px;margin-bottom:10px}
+    .sec-title{font-size:23px;line-height:1.12;margin:4px 1px 14px;letter-spacing:-.02em}
+    .hero{min-height:146px;padding:22px 20px 24px;border-radius:18px;box-shadow:0 14px 30px -20px rgba(97,18,66,.5)}
+    .hero:before{font-size:106px;right:-10px;top:-18px}
+    .hero h2{font-size:27px;letter-spacing:-.025em}
+    .hero .em{font-size:17px;margin-top:7px}
+    .hero p{font-size:13px;margin-top:3px}
+    .btn{min-height:44px;padding:11px 14px;border-radius:12px;font-size:13.5px;box-shadow:0 8px 20px -12px rgba(190,24,93,.65)}
+    .btn.sm{min-height:40px;padding:9px 13px}
+    .qa{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+    .qa button{min-width:0;min-height:64px;padding:8px 3px;border-radius:12px;gap:5px;box-shadow:none;font-size:10.5px}
+    .qa .ic{width:30px;height:30px;border-radius:9px;font-size:14px}
+    .fu-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+    .fu{min-width:0;padding:10px 4px;border-radius:12px}
+    .fu .n{font-size:20px}.fu .l{font-size:9.5px}
+    .row-item{min-height:52px;padding:9px 0;gap:10px}
+    .row-item .body .t{font-size:13.5px}.row-item .body .s{font-size:11.5px}
+    .avatar{width:36px;height:36px;border-radius:11px;font-size:12px}
+    .pill{max-width:108px;overflow:hidden;text-overflow:ellipsis}
+    .empty{padding:24px 12px;line-height:1.45}
+    input,select,textarea{font-size:16px;padding:11px 12px;border-radius:10px}
+    label.lb{font-size:10.5px;letter-spacing:.55px}
+    .seg{margin-bottom:10px;padding:4px;scrollbar-width:none}
+    .seg::-webkit-scrollbar{display:none}
+    .seg button{min-height:36px;padding:7px 11px}
+    .sync-banner{padding:11px 12px;border-radius:13px}
+    .stats{gap:8px}.stat{padding:11px;border-radius:13px;box-shadow:none}.stat .n{font-size:21px}
+    table{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
+    .sheet{max-height:calc(94dvh - env(safe-area-inset-top));padding:7px 16px calc(20px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+    .sheet h2{font-size:21px;margin-bottom:16px}
+    .drawer{width:276px;padding:calc(18px + env(safe-area-inset-top)) 12px 20px}
+    .drawer .snav{gap:2px!important}
+    .drawer .snav a{display:flex;align-items:center;gap:11px;min-height:44px;padding:9px 11px;border-radius:11px;color:var(--ink);font-size:13px;font-weight:700;cursor:pointer}
+    .drawer .snav a svg{width:18px;height:18px;flex:none;color:var(--muted)}
+    .drawer .snav a.on{background:var(--pink-deep);color:#fff;box-shadow:0 8px 18px -12px rgba(97,18,66,.8)}
+    .drawer .snav a.on svg{color:#fff}
+    .bottomnav{min-height:66px;padding:7px 6px calc(6px + env(safe-area-inset-bottom));background:rgba(255,255,255,.94);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+    .bottomnav button{min-height:45px;padding:3px 0;font-size:9.5px;gap:2px}
+    .bottomnav button svg{width:20px;height:20px}
+    .bottomnav .fab{margin-top:-20px}
+    .bottomnav .fab .fc{width:48px;height:48px;font-size:25px;box-shadow:0 10px 22px -10px rgba(190,24,93,.8)}
+    .toast{bottom:calc(82px + env(safe-area-inset-bottom));font-size:12.5px}
+    #calBody{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+    .mgrid{min-width:510px}
+    .mcell{min-height:64px}
+  }
+
+  @media(max-width:430px){
+    main{padding-left:12px;padding-right:12px}
+    .two{grid-template-columns:1fr}
+    .donut-wrap{align-items:flex-start}
+    .legend{min-width:135px}
+    .btn-row{gap:8px}
+    .btn-row .btn{flex:1;min-width:120px}
+    .sync-banner .btn{flex:none}
+    .cal-head{align-items:flex-start}
+    .cal-title{width:100%;order:-1;font-size:17px}
+  }
+
+  @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}}
 </style>
 </head>
 <body>
@@ -554,7 +631,7 @@ function pgProspects(){
   const ps=DB.get('prospects',[]);
   return `<div class="sec-title">Contacts <button class="btn sm" onclick="openSheet('prospect')">＋ Add</button></div>
   <div class="sync-banner"><div><b style="font-size:13px">Phone contacts</b><div class="muted" style="font-size:11px;margin-top:2px">${syncLabel()}</div></div><button class="btn sm" onclick="syncSelectedContacts()">Sync contacts</button></div>
-  <div class="card" style="padding:12px;margin-bottom:12px"><input id="search" aria-label="Search contacts" oninput="renderList()"></div>
+  <div class="card" style="padding:12px;margin-bottom:12px"><label class="sr-only" for="search">Search contacts</label><input id="search" aria-label="Search contacts" oninput="renderList()"></div>
   <div class="seg">${['All',...FU_TILES].map(f=>`<button class="${pFilter===f?'on':''}" onclick="pFilter='${f.replace(/'/g,"\\'")}';renderList()">${f}${f!=='All'?` ${ps.filter(p=>p.status===f).length}`:''}</button>`).join('')}</div>
   <div class="card" id="plist"></div>`;
 }
@@ -572,7 +649,7 @@ function pgFollowup(){const ps=DB.get('prospects',[]);
 
 /* todo */
 function pgTodo(){return `<div class="sec-title">To-Do List</div>
-  <div class="card"><div style="display:flex;gap:8px;margin-bottom:6px"><input id="t_new" aria-label="New task" onkeydown="if(event.key==='Enter')addTask()"><button class="btn" style="width:auto;padding:0 18px" onclick="addTask()">＋</button></div><div id="todoList"></div></div>`}
+  <div class="card"><label class="sr-only" for="t_new">New task</label><div style="display:flex;gap:8px;margin-bottom:6px"><input id="t_new" aria-label="New task" onkeydown="if(event.key==='Enter')addTask()"><button class="btn" aria-label="Add task" style="width:auto;padding:0 18px" onclick="addTask()">＋</button></div><div id="todoList"></div></div>`}
 function renderTodo(){const el=$('#todoList');if(!el)return;el.innerHTML=DB.get('tasks',[]).map(x=>`<div class="row-item ${x.done?'done':''}"><div class="chk ${x.done?'on':''}" onclick="toggleTask('${x.id}')">${x.done?'✓':''}</div><div class="body"><div class="t">${esc(x.text)}</div></div><button class="del" onclick="delTask('${x.id}')">×</button></div>`).join('')||'<div class="empty">No tasks yet.</div>'}
 function addTask(){const i=$('#t_new');const v=i.value.trim();if(!v)return;const t=DB.get('tasks',[]);t.push({id:uid(),text:v,done:false});DB.set('tasks',t);i.value='';renderTodo()}
 function toggleTask(id){const t=DB.get('tasks',[]);const x=t.find(a=>a.id===id);if(x){x.done=!x.done;DB.set('tasks',t)}if(cur==='todo')renderTodo();else renderPage()}
@@ -592,7 +669,7 @@ function delCFT(id){DB.set('cft',DB.get('cft',[]).filter(a=>a.id!==id));renderPa
 let noteCat='BOM';
 function pgNotes(){return `<div class="sec-title">Notes</div>
   <div class="seg">${['BOM','Big Event','General'].map(c=>`<button class="${noteCat===c?'on':''}" onclick="noteCat='${c}';renderPage()">${c}</button>`).join('')}</div>
-  <div class="card"><div class="fld"><input id="n_title" aria-label="Note title"></div><div class="fld"><textarea id="n_body" aria-label="Note"></textarea></div><button class="btn sm" onclick="addNote()">＋ Save Note</button></div>
+  <div class="card"><div class="fld"><label class="lb" for="n_title">Title</label><input id="n_title"></div><div class="fld"><label class="lb" for="n_body">Note</label><textarea id="n_body"></textarea></div><button class="btn sm" onclick="addNote()">＋ Save Note</button></div>
   <div class="card" id="notesList"></div>`}
 function renderNotes(){const el=$('#notesList');if(!el)return;const list=DB.get('notes',[]).filter(n=>n.cat===noteCat).sort((a,b)=>b.createdAt-a.createdAt);
   el.innerHTML=`<div class="muted" style="font-size:12px;font-weight:700;margin-bottom:6px">${noteCat} Notes · ${list.length}</div>`+(list.map(n=>`<div class="row-item"><div class="body"><div class="t">${esc(n.title)||'Untitled'}</div><div class="s">${esc(n.body)}</div></div><button class="del" onclick="delNote('${n.id}')">×</button></div>`).join('')||'<div class="empty">No notes here yet.</div>')}
@@ -601,7 +678,7 @@ function delNote(id){DB.set('notes',DB.get('notes',[]).filter(a=>a.id!==id));ren
 
 /* reminders */
 function pgReminders(){return `<div class="sec-title">Reminders</div>
-  <div class="card"><div class="fld"><input id="r_text" aria-label="Reminder"></div><div class="fld"><input id="r_when" type="datetime-local"></div><button class="btn sm" onclick="addReminder()">＋ Add Reminder</button></div>
+  <div class="card"><div class="fld"><label class="lb" for="r_text">Reminder</label><input id="r_text"></div><div class="fld"><label class="lb" for="r_when">Date and time</label><input id="r_when" type="datetime-local"></div><button class="btn sm" onclick="addReminder()">＋ Add Reminder</button></div>
   <div class="card" id="remList"></div>`}
 function renderRem(){const el=$('#remList');if(!el)return;const list=DB.get('reminders',[]).sort((a,b)=>(a.when||'').localeCompare(b.when||''));
   el.innerHTML=list.map(r=>{const w=r.when?new Date(r.when).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'No time set';return `<div class="row-item ${r.done?'done':''}"><div class="chk ${r.done?'on':''}" onclick="toggleRem('${r.id}')">${r.done?'✓':''}</div><div class="body"><div class="t">${esc(r.text)}</div><div class="s">${w}</div></div><button class="del" onclick="delRem('${r.id}')">×</button></div>`}).join('')||'<div class="empty">No reminders yet.</div>'}
