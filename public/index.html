@@ -316,28 +316,36 @@ const PHP_LINKS=['Playbook','Scale','CFT Checklist','Marketing Tools','Training 
 function ymd(d){return d.toISOString().slice(0,10)}
 function seed(){
   if(!DB.get('seeded')){
-    DB.set('tasks',['Make 20 calls','Follow up with 10 prospects','Schedule 3 appointments','Recruiting Interview','CFT Lesson'].map(t=>({id:uid(),text:t,done:false})));
-    DB.set('cft',['Foundation','Financial Literacy','Life Insurance 101','Presenting','Overcoming Objections'].map(n=>({id:uid(),name:n,done:false})));
+    DB.set('tasks',[]);
+    DB.set('cft',[]);
     const wk={};METRICS.forEach(m=>wk[m.key]=0);DB.set('week',wk);
     DB.set('history',[]);DB.set('prospects',[]);DB.set('notes',[]);DB.set('reminders',[]);
     DB.set('seeded',true);
   }
   if(!DB.get('seeded2')){
-    // team samples (delete freely)
-    const mk=(name,stage,status,done)=>({id:uid(),name,phone:'(240) 555-'+Math.floor(1000+Math.random()*9000),email:name.toLowerCase().replace(' ','.')+'@email.com',location:'Maryland',status,stage,
-      lic:LIC_STEPS.map((s,i)=>({s,st:i<done?'Completed':(i===done?'In Progress':'Not Started')})),
-      reqs:REQS.map((r,i)=>({r,st:i<done?'Completed':'Pending'})),
-      avail:{Mon:'6:30–9:00 PM',Tue:'6:30–9:00 PM',Wed:'—',Thu:'6:30–9:00 PM',Fri:'—',Sat:'12:00–2:00 PM',Sun:'—'},
-      next:{date:'',note:''},notes:''});
-    DB.set('team',[mk('Candace Johnson','CT in Progress','Active',3),mk('Jasmine Williams','Needs Orientation','Active',1),mk('Brandon Smith','Fast Start','Active',5),mk('Tasha Brown','Just Started','Not Active',0),mk('Malik Harris','CT in Progress','Active',4)]);
-    // a few events this week
-    const base=new Date();const day=base.getDay();const mon=new Date(base);mon.setDate(base.getDate()-((day+6)%7));
-    const ev=(off,title,start,end,c)=>{const d=new Date(mon);d.setDate(mon.getDate()+off);return{id:uid(),title,date:ymd(d),start,end,color:EV_COLORS[c]}};
-    DB.set('events',[ev(0,'Follow-up Calls','10:00','11:30',0),ev(2,'BMP Meeting','18:00','19:00',1),ev(3,'Big Event','19:00','21:00',3),ev(4,'Recruiting Interview','14:00','15:00',2)]);
+    DB.set('team',[]);
+    DB.set('events',[]);
     DB.set('seeded2',true);
   }
 }
 seed();
+
+function removeLegacyPlaceholders(){
+  if(DB.get('placeholders_removed_v1',false))return;
+  const samplePeople=new Set(['Candace Johnson','Jasmine Williams','Brandon Smith','Tasha Brown','Malik Harris']);
+  const sampleTasks=new Set(['Make 20 calls','Follow up with 10 prospects','Schedule 3 appointments','Recruiting Interview','CFT Lesson']);
+  const sampleLessons=new Set(['Foundation','Financial Literacy','Life Insurance 101','Presenting','Overcoming Objections']);
+  const isSampleEvent=event=>[
+    ['Follow-up Calls','10:00','11:30'],['BMP Meeting','18:00','19:00'],
+    ['Big Event','19:00','21:00'],['Recruiting Interview','14:00','15:00']
+  ].some(([title,start,end])=>event.title===title&&event.start===start&&event.end===end);
+  DB.set('team',DB.get('team',[]).filter(member=>!samplePeople.has(member.name)));
+  DB.set('tasks',DB.get('tasks',[]).filter(task=>!sampleTasks.has(task.text)));
+  DB.set('cft',DB.get('cft',[]).filter(lesson=>!sampleLessons.has(lesson.name)));
+  DB.set('events',DB.get('events',[]).filter(event=>event.fromApple||!isSampleEvent(event)));
+  DB.set('placeholders_removed_v1',true);
+}
+removeLegacyPlaceholders();
 
 /* ================= HELPERS ================= */
 const $=s=>document.querySelector(s);
@@ -544,7 +552,7 @@ function pgProspects(){
   const ps=DB.get('prospects',[]);
   return `<div class="sec-title">Contacts <button class="btn sm" onclick="openSheet('prospect')">＋ Add</button></div>
   <div class="sync-banner"><div><b style="font-size:13px">Phone contacts</b><div class="muted" style="font-size:11px;margin-top:2px">${syncLabel()}</div></div><button class="btn sm" onclick="syncSelectedContacts()">Sync contacts</button></div>
-  <div class="card" style="padding:12px;margin-bottom:12px"><input id="search" placeholder="🔍  Search contacts…" oninput="renderList()"></div>
+  <div class="card" style="padding:12px;margin-bottom:12px"><input id="search" aria-label="Search contacts" oninput="renderList()"></div>
   <div class="seg">${['All',...FU_TILES].map(f=>`<button class="${pFilter===f?'on':''}" onclick="pFilter='${f.replace(/'/g,"\\'")}';renderList()">${f}${f!=='All'?` ${ps.filter(p=>p.status===f).length}`:''}</button>`).join('')}</div>
   <div class="card" id="plist"></div>`;
 }
@@ -562,7 +570,7 @@ function pgFollowup(){const ps=DB.get('prospects',[]);
 
 /* todo */
 function pgTodo(){return `<div class="sec-title">To-Do List</div>
-  <div class="card"><div style="display:flex;gap:8px;margin-bottom:6px"><input id="t_new" placeholder="Add a task…" onkeydown="if(event.key==='Enter')addTask()"><button class="btn" style="width:auto;padding:0 18px" onclick="addTask()">＋</button></div><div id="todoList"></div></div>`}
+  <div class="card"><div style="display:flex;gap:8px;margin-bottom:6px"><input id="t_new" aria-label="New task" onkeydown="if(event.key==='Enter')addTask()"><button class="btn" style="width:auto;padding:0 18px" onclick="addTask()">＋</button></div><div id="todoList"></div></div>`}
 function renderTodo(){const el=$('#todoList');if(!el)return;el.innerHTML=DB.get('tasks',[]).map(x=>`<div class="row-item ${x.done?'done':''}"><div class="chk ${x.done?'on':''}" onclick="toggleTask('${x.id}')">${x.done?'✓':''}</div><div class="body"><div class="t">${esc(x.text)}</div></div><button class="del" onclick="delTask('${x.id}')">×</button></div>`).join('')||'<div class="empty">No tasks yet.</div>'}
 function addTask(){const i=$('#t_new');const v=i.value.trim();if(!v)return;const t=DB.get('tasks',[]);t.push({id:uid(),text:v,done:false});DB.set('tasks',t);i.value='';renderTodo()}
 function toggleTask(id){const t=DB.get('tasks',[]);const x=t.find(a=>a.id===id);if(x){x.done=!x.done;DB.set('tasks',t)}if(cur==='todo')renderTodo();else renderPage()}
@@ -582,7 +590,7 @@ function delCFT(id){DB.set('cft',DB.get('cft',[]).filter(a=>a.id!==id));renderPa
 let noteCat='BOM';
 function pgNotes(){return `<div class="sec-title">Notes</div>
   <div class="seg">${['BOM','Big Event','General'].map(c=>`<button class="${noteCat===c?'on':''}" onclick="noteCat='${c}';renderPage()">${c}</button>`).join('')}</div>
-  <div class="card"><div class="fld"><input id="n_title" placeholder="Note title"></div><div class="fld"><textarea id="n_body" placeholder="Write your note…"></textarea></div><button class="btn sm" onclick="addNote()">＋ Save Note</button></div>
+  <div class="card"><div class="fld"><input id="n_title" aria-label="Note title"></div><div class="fld"><textarea id="n_body" aria-label="Note"></textarea></div><button class="btn sm" onclick="addNote()">＋ Save Note</button></div>
   <div class="card" id="notesList"></div>`}
 function renderNotes(){const el=$('#notesList');if(!el)return;const list=DB.get('notes',[]).filter(n=>n.cat===noteCat).sort((a,b)=>b.createdAt-a.createdAt);
   el.innerHTML=`<div class="muted" style="font-size:12px;font-weight:700;margin-bottom:6px">${noteCat} Notes · ${list.length}</div>`+(list.map(n=>`<div class="row-item"><div class="body"><div class="t">${esc(n.title)||'Untitled'}</div><div class="s">${esc(n.body)}</div></div><button class="del" onclick="delNote('${n.id}')">×</button></div>`).join('')||'<div class="empty">No notes here yet.</div>')}
@@ -591,7 +599,7 @@ function delNote(id){DB.set('notes',DB.get('notes',[]).filter(a=>a.id!==id));ren
 
 /* reminders */
 function pgReminders(){return `<div class="sec-title">Reminders</div>
-  <div class="card"><div class="fld"><input id="r_text" placeholder="Reminder (e.g. Call Sarah)"></div><div class="fld"><input id="r_when" type="datetime-local"></div><button class="btn sm" onclick="addReminder()">＋ Add Reminder</button></div>
+  <div class="card"><div class="fld"><input id="r_text" aria-label="Reminder"></div><div class="fld"><input id="r_when" type="datetime-local"></div><button class="btn sm" onclick="addReminder()">＋ Add Reminder</button></div>
   <div class="card" id="remList"></div>`}
 function renderRem(){const el=$('#remList');if(!el)return;const list=DB.get('reminders',[]).sort((a,b)=>(a.when||'').localeCompare(b.when||''));
   el.innerHTML=list.map(r=>{const w=r.when?new Date(r.when).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'No time set';return `<div class="row-item ${r.done?'done':''}"><div class="chk ${r.done?'on':''}" onclick="toggleRem('${r.id}')">${r.done?'✓':''}</div><div class="body"><div class="t">${esc(r.text)}</div><div class="s">${w}</div></div><button class="del" onclick="delRem('${r.id}')">×</button></div>`}).join('')||'<div class="empty">No reminders yet.</div>'}
@@ -723,13 +731,13 @@ const SHEETS={
     <button class="btn ghost" style="margin-bottom:10px" onclick="openSheet('member')">👥 Add Team Member</button>
     <button class="btn ghost" onclick="nav('todo')">📝 Go to To-Do</button>`,
   prospect:()=>head('Add Contact')+`
-    <div class="fld"><label class="lb">Full Name *</label><input id="p_name" placeholder="Enter full name"></div>
-    <div class="fld"><label class="lb">Phone Number *</label><input id="p_phone" type="tel" placeholder="(555) 123-4567"></div>
-    <div class="fld"><label class="lb">Email</label><input id="p_email" type="email" placeholder="name@email.com"></div>
+    <div class="fld"><label class="lb">Full Name *</label><input id="p_name"></div>
+    <div class="fld"><label class="lb">Phone Number *</label><input id="p_phone" type="tel"></div>
+    <div class="fld"><label class="lb">Email</label><input id="p_email" type="email"></div>
     <div class="fld"><label class="lb">Status</label><select id="p_status">${STATUSES.map(s=>`<option>${s}</option>`).join('')}</select></div>
     <div class="two"><div class="fld"><label class="lb">What do they need?</label><select id="p_need">${NEEDS.map(s=>`<option>${s}</option>`).join('')}</select></div><div class="fld"><label class="lb">Best response</label><select id="p_channel">${CHANNELS.map(s=>`<option>${s}</option>`).join('')}</select></div></div>
     <div class="fld"><label class="lb">Next follow-up</label><input id="p_followup" type="datetime-local"></div>
-    <div class="fld"><label class="lb">Context / Notes</label><textarea id="p_notes" placeholder="What they asked about, where you met, family or goal details…"></textarea></div>
+    <div class="fld"><label class="lb">Context / Notes</label><textarea id="p_notes"></textarea></div>
     <button class="btn" id="p_save" onclick="saveProspect()">Save Contact</button>`,
   detail:id=>{const p=DB.get('prospects',[]).find(x=>x.id===id)||{};return head('Prospect')+`
     <div class="fld"><label class="lb">Name</label><input id="d_name" value="${esc(p.name)}"></div>
@@ -742,14 +750,14 @@ const SHEETS={
     <div class="response-box"><label class="lb">Suggested response · edit before using</label><textarea id="response_text">${esc(responseDraft(p))}</textarea><div class="btn-row" style="margin-top:9px"><button class="btn sm ghost" onclick="copyResponse()">Copy</button><button class="btn sm" onclick="openResponse('${id}','${esc(p.channel||'Text')}')">Open in ${esc(p.channel||'Text')}</button></div><div class="muted" style="font-size:11px;margin-top:8px">Nothing sends automatically. You review and send it yourself.</div></div>
     <div class="btn-row"><button class="btn" onclick="updateProspect('${id}')">Save</button><button class="btn ghost" style="width:auto;color:#dc2626" onclick="delProspect('${id}')">Delete</button></div>`},
   event:id=>{const e=DB.get('events',[]).find(x=>x.id===id)||{date:ymd(calRef),start:'09:00',end:'10:00',color:EV_COLORS[0]};return head(id?'Edit Event':'Add Event')+`
-    <div class="fld"><label class="lb">Title</label><input id="e_title" value="${esc(e.title)}" placeholder="Follow-up call"></div>
+    <div class="fld"><label class="lb">Title</label><input id="e_title" value="${esc(e.title)}"></div>
     <div class="fld"><label class="lb">Date</label><input id="e_date" type="date" value="${e.date}"></div>
     <div class="two"><div class="fld"><label class="lb">Start</label><input id="e_start" type="time" value="${e.start}"></div><div class="fld"><label class="lb">End</label><input id="e_end" type="time" value="${e.end}"></div></div>
     <div class="fld"><label class="lb">Color</label><select id="e_color">${EV_COLORS.map(c=>`<option value="${c}" ${c===e.color?'selected':''}>${c.replace('var(--','').replace(')','')}</option>`).join('')}</select></div>
     <div class="btn-row"><button class="btn" onclick="saveEvent('${id||''}')">Save Event</button>${id?`<button class="btn ghost" style="width:auto;color:#dc2626" onclick="delEvent('${id}')">Delete</button>`:''}</div>`},
   member:()=>head('Add Team Member')+`
-    <div class="fld"><label class="lb">Name *</label><input id="m_name" placeholder="Full name"></div>
-    <div class="two"><div class="fld"><label class="lb">Phone</label><input id="m_phone"></div><div class="fld"><label class="lb">Location</label><input id="m_location" placeholder="Maryland"></div></div>
+    <div class="fld"><label class="lb">Name *</label><input id="m_name"></div>
+    <div class="two"><div class="fld"><label class="lb">Phone</label><input id="m_phone"></div><div class="fld"><label class="lb">Location</label><input id="m_location"></div></div>
     <div class="fld"><label class="lb">Email</label><input id="m_email" type="email"></div>
     <div class="two"><div class="fld"><label class="lb">Stage</label><select id="m_stage">${STAGES.map(s=>`<option>${s}</option>`).join('')}</select></div>
     <div class="fld"><label class="lb">Status</label><select id="m_status"><option>Active</option><option>Not Active</option></select></div></div>
