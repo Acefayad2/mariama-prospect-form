@@ -37,7 +37,7 @@ public class ContactsPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func getContacts(_ call: CAPPluginCall) {
         let status = CNContactStore.authorizationStatus(for: .contacts)
-        guard status == .authorized || status == .limited else {
+        guard hasContactAccess(status) else {
             call.reject("Contacts permission is required")
             return
         }
@@ -76,13 +76,19 @@ public class ContactsPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     private func statusName(_ status: CNAuthorizationStatus) -> String {
+        if #available(iOS 18.0, *), status == .limited { return "limited" }
         switch status {
         case .authorized: return "authorized"
-        case .limited: return "limited"
         case .denied: return "denied"
         case .restricted: return "restricted"
         case .notDetermined: return "prompt"
-        @unknown default: return "unknown"
+        default: return "unknown"
         }
+    }
+
+    private func hasContactAccess(_ status: CNAuthorizationStatus) -> Bool {
+        if status == .authorized { return true }
+        if #available(iOS 18.0, *), status == .limited { return true }
+        return false
     }
 }

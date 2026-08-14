@@ -18,6 +18,7 @@
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
 		A10000012FF0000000000001 /* ContactsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000022FF0000000000001 /* ContactsPlugin.swift */; };
 		A10000032FF0000000000001 /* BridgeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000042FF0000000000001 /* BridgeViewController.swift */; };
+		A10000052FF0000000000001 /* CalendarPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000062FF0000000000001 /* CalendarPlugin.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -34,6 +35,7 @@
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		A10000022FF0000000000001 /* ContactsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsPlugin.swift; sourceTree = "<group>"; };
 		A10000042FF0000000000001 /* BridgeViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeViewController.swift; sourceTree = "<group>"; };
+		A10000062FF0000000000001 /* CalendarPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarPlugin.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -70,6 +72,7 @@
 			children = (
 				A10000042FF0000000000001 /* BridgeViewController.swift */,
 				A10000022FF0000000000001 /* ContactsPlugin.swift */,
+				A10000062FF0000000000001 /* CalendarPlugin.swift */,
 				9582B6822FE993A50072D4E8 /* SceneDelegate.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
@@ -166,6 +169,7 @@
 			files = (
 				A10000032FF0000000000001 /* BridgeViewController.swift in Sources */,
 				A10000012FF0000000000001 /* ContactsPlugin.swift in Sources */,
+				A10000052FF0000000000001 /* CalendarPlugin.swift in Sources */,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
 			);

@@ -388,6 +388,7 @@ function openResponse(id,channel){const p=DB.get('prospects',[]).find(x=>x.id===
 function saveLocalAndRemote(p){const ps=DB.get('prospects',[]);const i=ps.findIndex(x=>x.id===p.id);if(i>=0)ps[i]=p;else ps.push(p);DB.set('prospects',ps);return saveContactRemote(p).catch(()=>toast('Saved on this device; sync will retry later'))}
 function syncLabel(){const last=DB.get('contact_sync_at','');return last?'Last synced '+new Date(last).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Not connected yet'}
 function nativeContactsPlugin(){return window.Capacitor?.Plugins?.NativeContacts||null}
+function nativeCalendarPlugin(){return window.Capacitor?.Plugins?.NativeCalendar||null}
 async function syncNativeContacts(askPermission=true){
   const plugin=nativeContactsPlugin();if(!plugin)return false;
   try{
@@ -421,6 +422,36 @@ async function importVcard(input){
   try{let added=0,updated=0;for(const file of files){const r=await fetch(CONTACT_SYNC_URL,{method:'POST',headers:{'Content-Type':'text/vcard'},body:await file.text()});const x=await r.json();if(!r.ok)throw new Error();added+=x.added;updated+=x.updated;DB.set('contact_sync_at',x.synced_at)}await loadContacts();closeSheet();toast(`${added} added · ${updated} updated`)}catch(e){toast('Contact file could not be imported')}
 }
 function copySyncUrl(){navigator.clipboard.writeText(CONTACT_SYNC_URL);toast('Sync address copied')}
+
+function calendarSyncLabel(){const last=DB.get('calendar_sync_at','');return last?'Synced '+new Date(last).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Not connected yet'}
+function nativeEventToLocal(event){
+  const start=new Date(event.start),end=new Date(event.end);
+  return {id:'apple:'+event.identifier,systemIdentifier:event.identifier,title:event.title,date:ymd(start),start:start.toTimeString().slice(0,5),end:end.toTimeString().slice(0,5),color:EV_COLORS[0],calendar:event.calendar||'Calendar',notes:event.notes||'',fromApple:true};
+}
+async function syncNativeCalendar(askPermission=true){
+  const plugin=nativeCalendarPlugin();if(!plugin)return false;
+  try{
+    let permission=await plugin.getPermissionStatus();
+    if(permission.status==='prompt'&&askPermission)permission=await plugin.requestPermission();
+    if(permission.status!=='authorized'){
+      if(askPermission)toast('Allow full Calendar access in iPhone Settings');
+      return true;
+    }
+    const now=new Date(),start=new Date(now.getFullYear()-1,0,1),end=new Date(now.getFullYear()+2,11,31);
+    const result=await plugin.getEvents({start:start.toISOString(),end:end.toISOString()});
+    const local=DB.get('events',[]).filter(e=>!e.fromApple);
+    const ownIdentifiers=new Set(local.map(e=>e.systemIdentifier).filter(Boolean));
+    const apple=(result.events||[]).filter(e=>!ownIdentifiers.has(e.identifier)).map(nativeEventToLocal);
+    DB.set('events',[...local,...apple]);DB.set('calendar_sync_at',new Date().toISOString());
+    if(cur==='calendar')renderPage();
+    if(askPermission)toast(`Calendar connected · ${result.events?.length||0} events synced`);
+    return true;
+  }catch(e){console.warn(e);if(askPermission)toast('Calendar could not be synced');return true}
+}
+async function connectPhoneData(){
+  await syncNativeContacts(true);
+  await syncNativeCalendar(true);
+}
 
 /* ================= NAV / ROUTER ================= */
 const NAVITEMS=[
@@ -591,6 +622,7 @@ function closeWeek(){if(!confirm('Save this week to your trend and reset counter
 /* ================= CALENDAR ================= */
 let calRef=new Date(),calMode='week';
 function pgCalendar(){return `<div class="sec-title">Calendar <button class="btn sm" onclick="openSheet('event')">＋ Add Event</button></div>
+  ${nativeCalendarPlugin()?`<div class="sync-banner"><div><b style="font-size:13px">Apple Calendar</b><div class="muted" style="font-size:11px;margin-top:2px">${calendarSyncLabel()}</div></div><button class="btn sm" onclick="syncNativeCalendar(true)">Sync now</button></div>`:''}
   <div class="card">
     <div class="cal-head">
       <div class="cal-nav"><button onclick="calMove(-1)">‹</button><button onclick="calRef=new Date();renderPage()">Today</button><button onclick="calMove(1)">›</button></div>
@@ -628,11 +660,26 @@ function renderMonth(){
       <div class="d">${d.getDate()}</div>${de.map(e=>`<div class="ev" style="background:${e.color}">${esc(e.title)}</div>`).join('')}</div>`}
   $('#calBody').innerHTML=`<div class="mgrid">${cells}</div>`;
 }
-function saveEvent(id){const t=$('#e_title').value.trim();if(!t){toast('Add a title');return}
+async function saveEvent(id){const t=$('#e_title').value.trim();if(!t){toast('Add a title');return}
   const evs=DB.get('events',[]);const data={title:t,date:$('#e_date').value,start:$('#e_start').value||'09:00',end:$('#e_end').value||'10:00',color:$('#e_color').value};
-  if(id){const e=evs.find(x=>x.id===id);Object.assign(e,data)}else evs.push({id:uid(),...data});
+  let event=id?evs.find(x=>x.id===id):null;
+  if(event)Object.assign(event,data);else{event={id:uid(),...data};evs.push(event)}
+  const plugin=nativeCalendarPlugin();
+  if(plugin){
+    try{
+      let permission=await plugin.getPermissionStatus();if(permission.status==='prompt')permission=await plugin.requestPermission();
+      if(permission.status==='authorized'){
+        const start=new Date(`${data.date}T${data.start}:00`),end=new Date(`${data.date}T${data.end}:00`);
+        const saved=await plugin.saveEvent({identifier:event.systemIdentifier||undefined,title:data.title,start:start.toISOString(),end:end.toISOString(),notes:event.notes||''});
+        event.systemIdentifier=saved.event.identifier;event.fromApple=false;
+      }
+    }catch(e){console.warn(e);toast('Saved here, but Apple Calendar did not update')}
+  }
   DB.set('events',evs);closeSheet();toast('Event saved');renderPage()}
-function delEvent(id){DB.set('events',DB.get('events',[]).filter(e=>e.id!==id));closeSheet();toast('Deleted');renderPage()}
+async function delEvent(id){
+  const evs=DB.get('events',[]),event=evs.find(e=>e.id===id),plugin=nativeCalendarPlugin();
+  if(plugin&&event?.systemIdentifier){try{await plugin.deleteEvent({identifier:event.systemIdentifier})}catch(e){console.warn(e)}}
+  DB.set('events',evs.filter(e=>e.id!==id));closeSheet();toast('Deleted');renderPage()}
 
 /* ================= TEAM ================= */
 let teamFilter='All';
@@ -756,8 +803,8 @@ renderPage=function(){_rp();
 /* ================= INIT ================= */
 buildNav();renderPage();loadContacts();
 if(nativeContactsPlugin()){
-  syncNativeContacts(false);
-  window.Capacitor.Plugins.App?.addListener('appStateChange',({isActive})=>{if(isActive)syncNativeContacts(false)});
+  connectPhoneData();
+  window.Capacitor.Plugins.App?.addListener('appStateChange',({isActive})=>{if(isActive){syncNativeContacts(false);syncNativeCalendar(false)}});
 }
 </script>
 </body>

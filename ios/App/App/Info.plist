@@ -4,6 +4,10 @@
 <dict>
 	<key>NSContactsUsageDescription</key>
 	<string>Savage Business HQ uses your contacts to add and update your business contact list when you open the app.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Savage Business HQ uses your calendars to display and keep your business events up to date.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Savage Business HQ uses your calendars to display and keep your business events up to date.</string>
   <key>CAPACITOR_DEBUG</key>
 	<string>$(CAPACITOR_DEBUG)</string>
 	<key>CFBundleDevelopmentRegion</key>
