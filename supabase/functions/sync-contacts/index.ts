@@ -35,6 +35,12 @@ Deno.serve(async (request) => {
   }
 
   try {
+    const authorization = request.headers.get("authorization") ?? "";
+    const token = authorization.replace(/^Bearer\s+/i, "");
+    if (!token) {
+      return Response.json({ error: "Authentication required" }, { status: 401, headers: cors });
+    }
+
     const contentType = request.headers.get("content-type") ?? "";
     let incoming: PhoneContact[] = [];
     if (contentType.includes("application/json")) {
@@ -58,6 +64,11 @@ Deno.serve(async (request) => {
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, key, {
       auth: { persistSession: false },
     });
+    const { data: authData, error: authError } = await supabase.auth.getUser(token);
+    if (authError || !authData.user) {
+      return Response.json({ error: "Invalid session" }, { status: 401, headers: cors });
+    }
+    const userId = authData.user.id;
 
     let added = 0;
     let updated = 0;
@@ -78,6 +89,7 @@ Deno.serve(async (request) => {
         const { data } = await supabase
           .from("contacts")
           .select("id")
+          .eq("user_id", userId)
           .eq("phone_key", phoneKey)
           .maybeSingle();
         existing = data;
@@ -86,6 +98,7 @@ Deno.serve(async (request) => {
         const { data } = await supabase
           .from("contacts")
           .select("id")
+          .eq("user_id", userId)
           .eq("email_key", email)
           .maybeSingle();
         existing = data;
@@ -95,12 +108,14 @@ Deno.serve(async (request) => {
         const { error } = await supabase
           .from("contacts")
           .update({ name, phone, email, updated_at: new Date().toISOString() })
+          .eq("user_id", userId)
           .eq("id", existing.id);
         if (error) throw error;
         updated++;
       } else {
         const { error } = await supabase.from("contacts").insert({
           id: crypto.randomUUID(),
+          user_id: userId,
           name,
           phone,
           email,
