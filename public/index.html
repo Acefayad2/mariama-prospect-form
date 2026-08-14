@@ -274,6 +274,8 @@ const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSI
 const CONTACT_SYNC_URL=SUPABASE_URL+'/functions/v1/sync-contacts';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const DB={get(k,d){try{const v=JSON.parse(localStorage.getItem('sbhq_'+k));return v===null?d:v}catch(e){return d}},set(k,v){localStorage.setItem('sbhq_'+k,JSON.stringify(v))}};
+function dayKey(date=new Date()){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`}
+function dailyIndex(length,date=new Date()){return Math.floor(Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/86400000)%length}
 
 const STATUSES=["New","Didn't Answer","Need Follow-Up","Appointment Set","Coming to the Office","Business Partner","Client","Closed"];
 const FU_TILES=["Didn't Answer","Need Follow-Up","Appointment Set","Coming to the Office","Business Partner","Client","Closed"];
@@ -492,7 +494,7 @@ function closeAll(){$('#drawer').classList.remove('show');$('#scrim').classList.
 /* greeting */
 function setGreet(){const h=new Date().getHours();const g=h<12?'Good Morning':h<17?'Good Afternoon':'Good Evening';
   $('#greet').innerHTML=`${g}, <span>Mariama!</span> 💕`;
-  const hh=HERO[new Date().getDate()%HERO.length];$('#subline').innerHTML=`${hh.s.replace(/<[^>]+>/g,'')} <b>${hh.l}</b>`}
+  const hh=HERO[dailyIndex(HERO.length)];$('#subline').innerHTML=`${hh.s.replace(/<[^>]+>/g,'')} <b>${hh.l}</b>`}
 
 /* ================= DONUT ================= */
 function donutSVG(size){const w=DB.get('week',{});const r=(size/2)-9;const c=2*Math.PI*r;let off=0;
@@ -512,7 +514,7 @@ function renderPage(){
 }
 
 function pgDash(){
-  const h=HERO[new Date().getDate()%HERO.length];const sc=SCRIPTURES[new Date().getDate()%SCRIPTURES.length];
+  const h=HERO[dailyIndex(HERO.length)];const sc=SCRIPTURES[dailyIndex(SCRIPTURES.length)];
   const ps=DB.get('prospects',[]);
   return `
   <div class="grid g3">
@@ -810,6 +812,8 @@ renderPage=function(){_rp();
 
 /* ================= INIT ================= */
 buildNav();renderPage();loadContacts();
+let renderedDay=dayKey();
+setInterval(()=>{const today=dayKey();if(today!==renderedDay){renderedDay=today;renderPage()}},60000);
 if(nativeContactsPlugin()){
   connectPhoneData();
   window.Capacitor.Plugins.App?.addListener('appStateChange',({isActive})=>{if(isActive){syncNativeContacts(false);syncNativeCalendar(false)}});
